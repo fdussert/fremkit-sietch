@@ -33,7 +33,10 @@
     .modern .hand { stroke: currentColor; stroke-linecap: round; }
     .modern .sec { stroke: var(--accent, #d9b36a); fill: var(--accent, #d9b36a); }
     html.accent-fill .modern .sec { stroke: var(--on-surface, #0b0d10); fill: var(--on-surface, #0b0d10); }
-    .modern .cap { fill: var(--surface, #1b1f25); }
+    /* A dot in the text colour rather than a hole: the host gives no variable for a tile's own
+       body colour, and the text colour reads on the accent disc whatever the tile is painted. */
+    .modern .cap { fill: currentColor; }
+    html.accent-fill .modern .cap { fill: var(--accent, #d9b36a); }
   </style>
 </head>
 <body>

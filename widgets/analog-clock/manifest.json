@@ -1,6 +1,6 @@
 { "id": "analog-clock",
   "name": { "fr": "Horloge analogique", "en": "Analog clock", "de": "Analoguhr" },
-  "version": "1.0.0",
+  "version": "1.0.0", "preview": "preview.webp",
   "sdk": 1, "author": "detlefs", "license": "MIT",
   "description": {
     "fr": "Une horloge à aiguilles, dans le fuseau de votre choix, avec la date",

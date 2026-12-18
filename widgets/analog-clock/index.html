@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analog clock</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; color: var(--on-surface, var(--text, #e6e8eb)); font-family: var(--font, system-ui, sans-serif); overflow: hidden; }
+    * { box-sizing: border-box; }
+    .wrap { height: 100%; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+    /* The clock takes what the text lines leave: a basis of 0, or its square ratio claims the
+       whole height first and squeezes the date out of a tile wider than it is tall. */
+    svg { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+    .date, .status { flex: none; line-height: 1.3; }
+    /* Wraps rather than cuts: a long date in a narrow tile takes a second line from the clock. */
+    .date { font-size: calc(15px * var(--text-scale, 1)); font-weight: 500; text-align: center; max-width: 100%; text-wrap: balance; overflow-wrap: anywhere; }
+    .status { font-size: calc(12px * var(--text-scale, 1)); color: var(--text-muted, currentColor); text-align: center; }
+    .date:empty, .status:empty { display: none; }
+    html.on-light .status { color: var(--on-surface, #0b0d10); opacity: .75; }
+
+    /* Classic: a cream dial of its own, whatever the tile's surface. */
+    .classic .dial { fill: #f7f4ec; stroke: #2b2b2b; stroke-width: 3; }
+    .classic .rim { fill: none; stroke: #c9c2b0; stroke-width: .8; }
+    .classic .tick { stroke: #222; }
+    .classic .num { fill: #222; font-family: Georgia, 'Times New Roman', serif; font-size: 15px; }
+    .classic .hand { fill: #1d1d1d; }
+    .classic .sec { stroke: #c0392b; fill: #c0392b; }
+    .classic .cap { fill: #f7f4ec; }
+
+    /* Modern: drawn on the tile itself, in its text colour and accent. */
+    .modern .dial { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: .15; }
+    .modern .tick { stroke: currentColor; stroke-linecap: round; }
+    .modern .hand { stroke: currentColor; stroke-linecap: round; }
+    .modern .sec { stroke: var(--accent, #d9b36a); fill: var(--accent, #d9b36a); }
+    html.accent-fill .modern .sec { stroke: var(--on-surface, #0b0d10); fill: var(--on-surface, #0b0d10); }
+    /* A dot in the text colour rather than a hole: the host gives no variable for a tile's own
+       body colour, and the text colour reads on the accent disc whatever the tile is painted. */
+    .modern .cap { fill: currentColor; }
+    html.accent-fill .modern .cap { fill: var(--accent, #d9b36a); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <svg id="clock" viewBox="-100 -100 200 200" role="img"></svg>
+    <div class="date" id="date"></div>
+    <div class="status" id="status" role="status"></div>
+  </div>
+  <script>
+    var L = {
+      badZone: { de: 'Unbekannte Zeitzone: {zone}', fr: 'Fuseau inconnu : {zone}', en: 'Unknown time zone: {zone}' }
+    };
+    // BCP 47 tags the date is formatted with, per language the widget speaks. German is ready for
+    // the day the app offers it; until then Fremkit.locale is only ever 'fr' or 'en'.
+    var FORMAT = { de: 'de-DE', fr: 'fr-FR', en: 'en-GB' };
+    var NS = 'http://www.w3.org/2000/svg';
+
+    var hands = {};
+    var timer = 0;
+
+    function lang() {
+      return FORMAT[Fremkit.locale] ? Fremkit.locale : 'en';
+    }
+
+    function text(key, params) {
+      var s = L[key][lang()] || L[key].en;
+      return s.replace(/\{(\w+)\}/g, function (_, k) { return params[k]; });
+    }
+
+    /** The configured zone if the browser knows it, '' (this Mac's) otherwise. */
+    function zone() {
+      var tz = String(Fremkit.settings.timezone || '').trim();
+      if (!tz) return '';
+      try { new Intl.DateTimeFormat('en', { timeZone: tz }); return tz; } catch (e) { return ''; }
+    }
+
+    /** Wall-clock fields of `now` in `tz`, as numbers. */
+    function fields(now, tz) {
+      var opts = { hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' };
+      if (tz) opts.timeZone = tz;
+      var out = {};
+      new Intl.DateTimeFormat('en-US', opts).formatToParts(now).forEach(function (p) {
+        if (p.type !== 'literal') out[p.type] = Number(p.value);
+      });
+      return out;
+    }
+
+    function pad(n) { return n < 10 ? '0' + n : String(n); }
+
+    /**
+     * The date in the user's pattern. Tokens: YYYY YY MMMM MMM MM M DD D dddd ddd; text in
+     * [brackets] is kept as written. An empty pattern is the language's own long date.
+     */
+    function formatDate(pattern, now, tz, locale) {
+      function name(opts) { if (tz) opts.timeZone = tz; return new Intl.DateTimeFormat(locale, opts).format(now); }
+      if (!pattern) return name({ dateStyle: 'full' });
+      var f = fields(now, tz);
+      return pattern.replace(/\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|dddd|ddd|DD|D/g, function (tok, literal) {
+        if (literal !== undefined) return literal;
+        switch (tok) {
+          case 'YYYY': return String(f.year);
+          case 'YY': return String(f.year).slice(-2);
+          case 'MMMM': return name({ month: 'long' });
+          case 'MMM': return name({ month: 'short' });
+          case 'MM': return pad(f.month);
+          case 'M': return String(f.month);
+          case 'dddd': return name({ weekday: 'long' });
+          case 'ddd': return name({ weekday: 'short' });
+          case 'DD': return pad(f.day);
+          default: return String(f.day);
+        }
+      });
+    }
+
+    function el(tag, attrs, parent) {
+      var node = document.createElementNS(NS, tag);
+      for (var k in attrs) node.setAttribute(k, attrs[k]);
+      parent.appendChild(node);
+      return node;
+    }
+
+    function at(angle, r) {
+      var a = angle * Math.PI / 180;
+      return { x: +(Math.sin(a) * r).toFixed(2), y: +(-Math.cos(a) * r).toFixed(2) };
+    }
+
+    function radial(svg, angle, from, to, attrs) {
+      var a = at(angle, from), b = at(angle, to);
+      attrs.x1 = a.x; attrs.y1 = a.y; attrs.x2 = b.x; attrs.y2 = b.y;
+      return el('line', attrs, svg);
+    }
+
+    function drawClassic(svg) {
+      el('circle', { class: 'dial', r: 96 }, svg);
+      el('circle', { class: 'rim', r: 91 }, svg);
+      for (var i = 0; i < 60; i++) {
+        var hour = i % 5 === 0;
+        radial(svg, i * 6, hour ? 78 : 84, 88, { class: 'tick', 'stroke-width': hour ? 2.6 : 0.9 });
+      }
+      for (var n = 1; n <= 12; n++) {
+        var p = at(n * 30, 66);
+        el('text', { class: 'num', x: p.x, y: p.y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, svg).textContent = String(n);
+      }
+      hands.hour = el('path', { class: 'hand', d: 'M -4 10 L -2.5 -48 L 0 -53 L 2.5 -48 L 4 10 Z' }, svg);
+      hands.minute = el('path', { class: 'hand', d: 'M -3 12 L -1.8 -74 L 0 -79 L 1.8 -74 L 3 12 Z' }, svg);
+      if (Fremkit.settings.seconds !== false) {
+        hands.second = el('g', { class: 'sec' }, svg);
+        el('line', { x1: 0, y1: 20, x2: 0, y2: -82, 'stroke-width': 1.2 }, hands.second);
+        el('circle', { cy: 16, r: 3 }, hands.second);
+        el('circle', { r: 3.5 }, hands.second);
+      }
+      el('circle', { class: 'cap', r: 1.5 }, svg);
+    }
+
+    function drawModern(svg) {
+      el('circle', { class: 'dial', r: 96 }, svg);
+      for (var i = 0; i < 12; i++) {
+        var quarter = i % 3 === 0;
+        radial(svg, i * 30, quarter ? 70 : 80, 89, { class: 'tick', 'stroke-width': quarter ? 6 : 3.5, opacity: quarter ? 1 : .55 });
+      }
+      hands.hour = el('line', { class: 'hand', x1: 0, y1: 0, x2: 0, y2: -46, 'stroke-width': 9 }, svg);
+      hands.minute = el('line', { class: 'hand', x1: 0, y1: 0, x2: 0, y2: -72, 'stroke-width': 6 }, svg);
+      if (Fremkit.settings.seconds !== false) {
+        hands.second = el('g', { class: 'sec' }, svg);
+        el('line', { x1: 0, y1: 14, x2: 0, y2: -84, 'stroke-width': 2 }, hands.second);
+        el('circle', { r: 5.5 }, hands.second);
+      }
+      el('circle', { class: 'cap', r: 2 }, svg);
+    }
+
+    function build() {
+      var svg = document.getElementById('clock');
+      var style = Fremkit.settings.style === 'modern' ? 'modern' : 'classic';
+      svg.textContent = '';
+      svg.setAttribute('class', style);
+      hands = {};
+      (style === 'modern' ? drawModern : drawClassic)(svg);
+      document.documentElement.lang = lang();
+      var tz = String(Fremkit.settings.timezone || '').trim();
+      document.getElementById('status').textContent = tz && !zone() ? text('badZone', { zone: tz }) : '';
+      tick();
+    }
+
+    function tick() {
+      clearTimeout(timer);
+      var now = new Date();
+      var tz = zone();
+      var f = fields(now, tz);
+      hands.hour.setAttribute('transform', 'rotate(' + ((f.hour % 12) * 30 + f.minute * 0.5) + ')');
+      hands.minute.setAttribute('transform', 'rotate(' + (f.minute * 6 + f.second * 0.1) + ')');
+      if (hands.second) hands.second.setAttribute('transform', 'rotate(' + f.second * 6 + ')');
+      var locale = FORMAT[lang()];
+      document.getElementById('clock').setAttribute('aria-label',
+        new Intl.DateTimeFormat(locale, tz ? { timeStyle: 'short', timeZone: tz } : { timeStyle: 'short' }).format(now));
+      document.getElementById('date').textContent = Fremkit.settings.showDate === false ? ''
+        : formatDate(String(Fremkit.settings.dateFormat || '').trim(), now, tz, locale);
+      // Wake just after the next whole second, so the hand never lags a tick behind.
+      timer = setTimeout(tick, 1005 - now.getMilliseconds());
+    }
+
+    Fremkit.whenReady(function () {
+      Fremkit.onSettings(build);
+      Fremkit.onLocale(build);
+      build();
+    });
+  </script>
+</body>
+</html>

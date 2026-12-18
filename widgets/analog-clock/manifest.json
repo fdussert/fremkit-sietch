@@ -1,0 +1,31 @@
+{ "id": "analog-clock",
+  "name": { "fr": "Horloge analogique", "en": "Analog clock", "de": "Analoguhr" },
+  "version": "1.0.0", "preview": "preview.webp",
+  "sdk": 1, "author": "detlefs", "license": "MIT",
+  "description": {
+    "fr": "Une horloge à aiguilles, dans le fuseau de votre choix, avec la date",
+    "en": "A clock with hands, in the time zone of your choice, with the date",
+    "de": "Eine Zeigeruhr in der Zeitzone Ihrer Wahl, mit Datum"
+  },
+  "category": "info",
+  "icon": "clock", "minSize": [6, 6], "defaultSize": [8, 9],
+  "settingsSchema": {
+    "style": { "type": "enum", "default": "classic",
+      "label": { "fr": "Style", "en": "Style", "de": "Stil" },
+      "options": [
+        { "value": "classic", "label": { "fr": "Classique", "en": "Classic", "de": "Klassisch" } },
+        { "value": "modern", "label": { "fr": "Moderne", "en": "Modern", "de": "Modern" } }
+      ] },
+    "timezone": { "type": "timezone", "default": "",
+      "label": { "fr": "Fuseau (vide = celui du Mac)", "en": "Time zone (empty = this Mac’s)", "de": "Zeitzone (leer = die des Macs)" } },
+    "seconds": { "type": "boolean", "default": true,
+      "label": { "fr": "Trotteuse", "en": "Second hand", "de": "Sekundenzeiger" } },
+    "showDate": { "type": "boolean", "default": true,
+      "label": { "fr": "Afficher la date", "en": "Show the date", "de": "Datum anzeigen" } },
+    "dateFormat": { "type": "string", "default": "",
+      "label": {
+        "fr": "Format de la date (vide = selon la langue ; YYYY YY MMMM MMM MM M DD D dddd/ddd (minuscules), [texte])",
+        "en": "Date format (empty = by language; YYYY YY MMMM MMM MM M DD D dddd/ddd (lower case), [text])",
+        "de": "Datumsformat (leer = nach Sprache; YYYY YY MMMM MMM MM M DD D dddd/ddd (Kleinbuchstaben), [Text])"
+      } }
+  } }

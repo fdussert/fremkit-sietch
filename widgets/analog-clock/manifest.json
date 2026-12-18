@@ -24,8 +24,8 @@
       "label": { "fr": "Afficher la date", "en": "Show the date", "de": "Datum anzeigen" } },
     "dateFormat": { "type": "string", "default": "",
       "label": {
-        "fr": "Format de la date (vide = selon la langue ; YYYY YY MMMM MMM MM M DD D dddd ddd, [texte])",
-        "en": "Date format (empty = by language; YYYY YY MMMM MMM MM M DD D dddd ddd, [text])",
-        "de": "Datumsformat (leer = nach Sprache; YYYY YY MMMM MMM MM M DD D dddd ddd, [Text])"
+        "fr": "Format de la date (vide = selon la langue ; YYYY YY MMMM MMM MM M DD D dddd/ddd (minuscules), [texte])",
+        "en": "Date format (empty = by language; YYYY YY MMMM MMM MM M DD D dddd/ddd (lower case), [text])",
+        "de": "Datumsformat (leer = nach Sprache; YYYY YY MMMM MMM MM M DD D dddd/ddd (Kleinbuchstaben), [Text])"
       } }
   } }
